@@ -1,0 +1,6 @@
+{
+  "name": "Mitra AI",
+  "description": "A bilingual Hindi, Hinglish, and English Gemini-style AI assistant with voice, camera Q&A, personas, and local chat history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

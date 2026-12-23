@@ -1,0 +1,69 @@
+<resources>
+    <string name="app_name">Mitra AI</string>
+    <string name="app_tagline">Aapka smart AI dost</string>
+
+    <!-- Actions & Controls -->
+    <string name="cd_open_drawer">Open chat history</string>
+    <string name="cd_new_chat">New chat</string>
+    <string name="cd_open_settings">Persona and voice settings</string>
+    <string name="cd_mitra_logo">Mitra AI emblem</string>
+    <string name="cd_attach_image">Attach photo or take picture</string>
+    <string name="cd_remove_image">Remove attached image</string>
+    <string name="cd_voice_input">Speak message</string>
+    <string name="cd_stop_listening">Stop listening</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_stop_speaking">Stop reading aloud</string>
+    <string name="cd_read_aloud">Read reply aloud</string>
+    <string name="cd_copy_message">Copy message</string>
+    <string name="cd_regenerate">Regenerate reply</string>
+    <string name="cd_delete_chat">Delete chat</string>
+    <string name="cd_close">Close</string>
+
+    <!-- Input & Status -->
+    <string name="composer_placeholder">Ask in Hindi or English…</string>
+    <string name="composer_listening">Sun raha hoon… boliye</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_copied">Copied</string>
+    <string name="thinking_label">Mitra soch raha hai…</string>
+
+    <!-- Welcome -->
+    <string name="welcome_greeting">Namaste! Main Mitra AI hoon</string>
+    <string name="welcome_subtitle">Hindi, Hinglish ya English me kuch bhi poochhein, photo dikhayein, ya bolkar baat karein.</string>
+
+    <!-- Drawer -->
+    <string name="drawer_title">Mitra AI Chats</string>
+    <string name="drawer_new_chat">Nayi Chat Shuru Karein</string>
+    <string name="drawer_search_hint">Search chats…</string>
+    <string name="drawer_empty_title">Koi saved chat nahi hai</string>
+    <string name="drawer_empty_subtitle">Aapki saari baatein safely is device par save hoti rahengi.</string>
+    <string name="drawer_group_today">Today</string>
+    <string name="drawer_group_yesterday">Yesterday</string>
+    <string name="drawer_group_older">Previous</string>
+
+    <!-- Attachment Sheet -->
+    <string name="attach_sheet_title">Photo add karein</string>
+    <string name="attach_camera">Camera se photo lein</string>
+    <string name="attach_gallery">Gallery se chunein</string>
+
+    <!-- Persona Sheet -->
+    <string name="settings_title">Persona &amp; Voice</string>
+    <string name="settings_persona_label">Mitra ka andaaz chunein</string>
+    <string name="settings_voice_label">Auto-speak AI replies</string>
+    <string name="settings_voice_subtitle">Jawab aane par Hindi ya English me bolkar sunaye</string>
+    <string name="settings_clear_hint">Saari chats locally device par save hain</string>
+
+    <!-- Permissions -->
+    <string name="permission_mic_denied">Microphone permission zaroori hai voice input ke liye. Settings me jaakar allow karein.</string>
+    <string name="permission_camera_denied">Camera permission zaroori hai photo click karne ke liye.</string>
+    <string name="speech_not_available">Is device par Speech Recognition available nahi hai.</string>
+    <string name="speech_error_prefix">Voice input error:</string>
+
+    <!-- Errors -->
+    <string name="error_firebase_missing">Firebase is not initialized in this APK. Ensure app/google-services.json is present in the repository and rebuild.</string>
+    <string name="error_app_check">App Check rejected this request (HTTP 403). In AI Studio Preview this works automatically; for standalone GitHub debug APKs, register the debug token from Logcat in Firebase Console or install a release build.</string>
+    <string name="error_timeout">Response timed out. Please check your internet and try again.</string>
+    <string name="error_empty_response">Mitra could not generate a reply for this prompt. Please try again.</string>
+    <string name="error_image_load">Selected image could not be processed. Try another photo.</string>
+</resources>

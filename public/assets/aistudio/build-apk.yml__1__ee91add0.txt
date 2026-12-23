@@ -1,0 +1,204 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build & Publish Debug APK
+    runs-on: ubuntu-latest
+
+    env:
+      APK_PATH: app/build/outputs/apk/debug/app-debug.apk
+      ARTIFACT_NAME: app-debug-apk
+      RELEASE_TAG: apk-build-${{ github.run_number }}-${{ github.run_attempt }}
+      RELEASE_TITLE: Mitra AI Debug APK (Build #${{ github.run_number }}.${{ github.run_attempt }})
+      RELEASE_ASSET_NAME: mitra-ai-debug-build-${{ github.run_number }}-${{ github.run_attempt }}.apk
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify active Java version
+        run: |
+          java -version
+          javac -version
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Verify active Gradle version
+        run: gradle --version
+
+      - name: Create temporary debug keystore
+        run: |
+          rm -f debug.keystore
+          keytool -genkeypair \
+            -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Check Firebase configuration file
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            echo "::warning::app/google-services.json is missing. Firebase AI calls will fail with 'Default FirebaseApp is not initialized' until app/google-services.json is added to the repository."
+            {
+              echo "> **Warning:** \`app/google-services.json\` was not found during this build. The APK will compile, but Firebase AI will fail at runtime until \`app/google-services.json\` is committed to the repository."
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Found app/google-services.json"
+          fi
+
+      - name: Build debug APK
+        id: build_apk
+        run: gradle :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Verify APK output exists
+        run: |
+          if [ ! -f "$APK_PATH" ]; then
+            echo "::error::Expected APK not found at $APK_PATH"
+            exit 1
+          fi
+          ls -lh "$APK_PATH"
+
+      - name: Upload APK as Actions artifact
+        id: upload_apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish APK to GitHub Release
+        id: publish_release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          STAGED_APK="${RUNNER_TEMP}/${RELEASE_ASSET_NAME}"
+          cp "$APK_PATH" "$STAGED_APK"
+
+          gh release create "$RELEASE_TAG" "$STAGED_APK" \
+            --target "$TARGET_SHA" \
+            --title "$RELEASE_TITLE" \
+            --latest \
+            --notes "Automated debug APK build from commit ${TARGET_SHA}. Download ${RELEASE_ASSET_NAME} from the Assets section below. The Actions artifact (${ARTIFACT_NAME}) is also available as a backup."
+
+      - name: Report APK download result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_OUTCOME: ${{ steps.build_apk.outcome }}
+          UPLOAD_OUTCOME: ${{ steps.upload_apk.outcome }}
+          RELEASE_OUTCOME: ${{ steps.publish_release.outcome }}
+        run: |
+          set -euo pipefail
+
+          if [ "$BUILD_OUTCOME" != "success" ] || [ "$UPLOAD_OUTCOME" != "success" ]; then
+            echo "::warning::APK build or Actions artifact upload did not complete successfully (build=${BUILD_OUTCOME}, upload=${UPLOAD_OUTCOME})."
+            {
+              echo "## APK Build Summary"
+              echo ""
+              echo "- **APK build outcome:** \`${BUILD_OUTCOME}\`"
+              echo "- **Actions artifact (\`${ARTIFACT_NAME}\`) upload outcome:** \`${UPLOAD_OUTCOME}\`"
+              echo "- **Release publishing outcome:** \`${RELEASE_OUTCOME}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "$RELEASE_OUTCOME" = "success" ]; then
+            if RELEASE_JSON="$(gh release view "$RELEASE_TAG" --json tagName,name,url,assets)"; then
+              CONFIRMED_TAG="$(printf '%s' "$RELEASE_JSON" | jq -r '.tagName // empty')"
+              CONFIRMED_TITLE="$(printf '%s' "$RELEASE_JSON" | jq -r '.name // empty')"
+              RELEASE_URL="$(printf '%s' "$RELEASE_JSON" | jq -r '.url // empty')"
+              CONFIRMED_ASSET="$(printf '%s' "$RELEASE_JSON" | jq -r --arg name "$RELEASE_ASSET_NAME" '.assets[].name | select(. == $name)' | head -n1)"
+            else
+              CONFIRMED_TAG=""
+              CONFIRMED_TITLE=""
+              RELEASE_URL=""
+              CONFIRMED_ASSET=""
+            fi
+
+            if [ -z "$RELEASE_URL" ] || [ -z "$CONFIRMED_ASSET" ]; then
+              echo "::warning::Release publishing step returned success, but verifying the release or APK asset failed."
+              echo "The APK build succeeded."
+              echo "The Actions artifact named '${ARTIFACT_NAME}' remains available as a backup."
+              {
+                echo "## APK Build Summary"
+                echo ""
+                echo "> **Warning:** Release verification could not confirm the published release and APK asset."
+                echo ""
+                echo "- **APK build:** Succeeded (\`${APK_PATH}\`)"
+                echo "- **Actions artifact (\`${ARTIFACT_NAME}\`):** Upload succeeded and remains available"
+                echo "- **GitHub Release:** Unverified — download the backup Actions artifact \`${ARTIFACT_NAME}\` instead."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+
+            echo "Release tag: ${CONFIRMED_TAG}"
+            echo "Release title: ${CONFIRMED_TITLE}"
+            echo "Release page URL: ${RELEASE_URL}"
+            echo "APK asset filename: ${CONFIRMED_ASSET}"
+            echo "The APK can be downloaded from the release Assets section."
+            echo "The normal Actions artifact (${ARTIFACT_NAME}) is also available as a backup."
+
+            {
+              echo "## APK Build & Release Summary"
+              echo ""
+              echo "- **APK build:** Succeeded (\`${APK_PATH}\`)"
+              echo "- **Actions artifact (\`${ARTIFACT_NAME}\`):** Upload succeeded (available as a backup)"
+              echo "- **GitHub Release:** Publishing succeeded"
+              echo "- **Release tag:** \`${CONFIRMED_TAG}\`"
+              echo "- **Release title:** ${CONFIRMED_TITLE}"
+              echo "- **Release URL:** ${RELEASE_URL}"
+              echo "- **APK asset filename:** \`${CONFIRMED_ASSET}\`"
+              echo ""
+              echo "You can download the APK directly from the **Assets** section of the release page above. The standard Actions artifact named \`${ARTIFACT_NAME}\` is also available as a backup."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::GitHub Release publishing failed, so no release URL is available."
+            echo "The APK build succeeded."
+            echo "The Actions artifact named '${ARTIFACT_NAME}' remains available."
+
+            {
+              echo "## APK Build Summary"
+              echo ""
+              echo "> **Warning:** GitHub Release publishing failed. No release was published for this run."
+              echo ""
+              echo "- **APK build:** Succeeded (\`${APK_PATH}\`)"
+              echo "- **Actions artifact (\`${ARTIFACT_NAME}\`):** Upload succeeded and remains available for download"
+              echo "- **GitHub Release:** Failed (release publishing is non-blocking)"
+              echo ""
+              echo "### Backup Download Instructions"
+              echo "Open this workflow run's **Artifacts** section in GitHub Actions and download \`${ARTIFACT_NAME}\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Clean up temporary keystore and staged APK
+        if: always()
+        run: |
+          rm -f debug.keystore "${RUNNER_TEMP}/${RELEASE_ASSET_NAME}"
